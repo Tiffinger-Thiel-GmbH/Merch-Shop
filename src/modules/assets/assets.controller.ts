@@ -30,6 +30,9 @@ export class AssetsController {
       'Content-Disposition': 'inline; filename="' + fileName + '"',
       'Access-Control-Allow-Origin': '*',
       'Cross-Origin-Resource-Policy': 'cross-origin',
+      // An asset id always maps to the same image, so clients and proxies (e.g. MS Teams) may cache it for a year.
+      // To force a refetch, change ASSET_VERSION (see product-dto.mapper.ts), which changes the image URLs.
+      'Cache-Control': 'public, max-age=31536000, immutable',
     });
 
     return new StreamableFile(content, { type: mimeType });
