@@ -3,7 +3,6 @@ import * as nodemailer from 'nodemailer';
 import SMTPTransport from 'nodemailer/lib/smtp-transport';
 import { OrderDTO } from '../order/dto/order/order.dto';
 import { UserService } from '../user/user.service';
-import sanitizeHtml from 'sanitize-html';
 
 const REQUIRED_MAIL_CONFIG = ['MAIL_FROM', 'MAIL_TO'] as const;
 
@@ -97,17 +96,17 @@ export class MailService implements OnModuleInit {
     // ]
 
     await this.sendMail({
-      replyTo: sanitizeHtml(user.email),
-      subject: sanitizeHtml(`Bestellung von ${user.name}`),
+      replyTo: user.email,
+      subject: `Bestellung von ${user.name}`,
       template: 'merchMail',
       context: {
-        userName: sanitizeHtml(user.name),
-        userEmail: sanitizeHtml(user.email),
+        userName: user.name,
+        userEmail: user.email,
         productSummary,
         productVariantSummary,
       },
-      text: sanitizeHtml(`Bestellung #${order.id} von ${user.name} (${user.email}) (${productSummary}, ${productVariantSummary}),
-    `),
+      text: `Bestellung #${order.id} von ${user.name} (${user.email}) (${productSummary}, ${productVariantSummary}),
+    `,
     });
   }
 }
