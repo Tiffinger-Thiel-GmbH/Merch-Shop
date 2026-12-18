@@ -11,6 +11,7 @@ services:
       MAIL_FROM: ${MAIL_FROM:-merch@example.de}
       MAIL_TO: ${MAIL_TO:-approver@example.de}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3000}
     depends_on:
       db:
         condition: service_healthy

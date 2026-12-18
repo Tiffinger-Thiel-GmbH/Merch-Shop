@@ -15,11 +15,7 @@ export class AssetsService {
       throw new NotFoundException();
     }
 
-    // welche datei (pfad)
-    console.log(process.cwd(), localAssetPath);
     const buffer = createReadStream(localAssetPath);
-    console.log('check ReadStream');
-    // hats geklapt
     return { mimeType: 'image/jpeg', fileName: basename(localAssetPath), content: buffer };
   }
 }

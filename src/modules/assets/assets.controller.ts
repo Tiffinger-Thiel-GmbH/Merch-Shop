@@ -23,7 +23,6 @@ export class AssetsController {
   })
   @ApiProduces('image/jpeg', 'image/png')
   findOne(@Param() params: AssetParams, @Res({ passthrough: true }) res: Response): StreamableFile {
-    console.log('Asset Controller test 1');
     const { mimeType, fileName, content } = this.assetsService.findOne(params.id);
 
     res.set({

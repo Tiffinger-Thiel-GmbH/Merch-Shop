@@ -1,11 +1,25 @@
 import { Product } from '../../../../generated/prisma/client';
 import { ProductDTO } from '../dtos/product.dto';
 
+// imageUrl is stored as a path (e.g. /assets/<id>), MS Teams needs an absolute Path
+export function getPublicBaseUrl(): URL {
+  const baseUrl = process.env.PUBLIC_BASE_URL || `http://localhost:${process.env.PORT ?? 3000}`;
+  const url = new URL(baseUrl);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error(`PUBLIC_BASE_URL must be an http(s) URL, got "${baseUrl}"`);
+  }
+  return url;
+}
+
+function toPublicUrl(path: string): string {
+  return new URL(path, getPublicBaseUrl()).toString();
+}
+
 export function mapProductDTO(product: Product): ProductDTO {
   return {
     id: product.id,
     name: product.name,
     description: product.description || null,
-    imageUrl: product.imageUrl,
+    imageUrl: toPublicUrl(product.imageUrl),
   };
 }
