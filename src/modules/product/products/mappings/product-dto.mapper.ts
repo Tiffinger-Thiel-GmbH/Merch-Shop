@@ -1,7 +1,7 @@
 import { Product } from '../../../../generated/prisma/client';
 import { ProductDTO } from '../dtos/product.dto';
 
-// imageUrl is stored as a path (e.g. /assets/<id>); clients such as MS Teams need an absolute, publicly reachable URL.
+// imageUrl is stored as a path (e.g. /assets/<id>), MS Teams needs an absolute Path
 export function getPublicBaseUrl(): URL {
   const baseUrl = process.env.PUBLIC_BASE_URL || `http://localhost:${process.env.PORT ?? 3000}`;
   const url = new URL(baseUrl);
