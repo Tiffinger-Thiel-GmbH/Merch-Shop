@@ -22,6 +22,10 @@ export class MailService implements OnModuleInit {
     });
   }
   async onModuleInit(): Promise<void> {
+    const missing = ['MAIL_FROM', 'MAIL_TO'].filter(name => !process.env[name]);
+    if (missing.length > 0) {
+      this.logger.error(`Mail-Konfiguration unvollständig, nicht gesetzt: ${missing.join(', ')}`);
+    }
     try {
       await this.transporter.verify();
       this.logger.log('SMTP-Verbindung erfolgreich verifiziert');
@@ -30,12 +34,26 @@ export class MailService implements OnModuleInit {
     }
   }
 
-  async sendMail(options: { subject: string; html: string; text?: string; from?: string }): Promise<SMTPTransport.SentMessageInfo> {
-    this.logger.debug('sendMail called', process.env.MAIL_TO);
+  async sendMail(options: {
+    subject: string;
+    html: string;
+    text?: string;
+    replyTo?: string;
+  }): Promise<SMTPTransport.SentMessageInfo> {
+    // No fallback sender: SES only accepts verified addresses, so a made-up default would always be rejected.
+    const from = process.env.MAIL_FROM;
+    const to = process.env.MAIL_TO;
+    if (!from || !to) {
+      throw new Error('Mail kann nicht gesendet werden: MAIL_FROM und MAIL_TO müssen gesetzt sein');
+    }
+
+    this.logger.debug('sendMail called', to);
     try {
       const info = await this.transporter.sendMail({
-        from: options.from ?? process.env.MAIL_FROM ?? 'no-reply@example.com',
-        to: process.env.MAIL_TO,
+        // Always send from our own (SES-verified) address; the customer goes into Reply-To.
+        from,
+        replyTo: options.replyTo,
+        to,
         subject: options.subject,
         html: options.html,
         text: options.text,
@@ -67,7 +85,7 @@ export class MailService implements OnModuleInit {
     // ]
 
     await this.sendMail({
-      from: user.email,
+      replyTo: user.email,
       subject: `Bestellung von ${user.name}`,
       html: `
         <div style="font-family: Arial, Helvetica, sans-serif; max-width: 480px; margin: 0 auto; background:#f9fafb; padding: 24px; border-radius: 8px; border: 1px solid #e5e7eb;">
