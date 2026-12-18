@@ -4,6 +4,16 @@ import SMTPTransport from 'nodemailer/lib/smtp-transport';
 import { OrderDTO } from '../order/dto/order/order.dto';
 import { UserService } from '../user/user.service';
 
+const REQUIRED_MAIL_CONFIG = ['MAIL_FROM', 'MAIL_TO'] as const;
+
+// Called in main.ts before the app starts: without these addresses every order mail would fail.
+export function assertMailConfig(): void {
+  const missing = REQUIRED_MAIL_CONFIG.filter(name => !process.env[name]);
+  if (missing.length > 0) {
+    throw new Error(`Mail-Konfiguration unvollständig, nicht gesetzt: ${missing.join(', ')}`);
+  }
+}
+
 @Injectable()
 export class MailService implements OnModuleInit {
   private readonly logger = new Logger(MailService.name);
@@ -30,15 +40,34 @@ export class MailService implements OnModuleInit {
     }
   }
 
-  async sendMail(options: { subject: string; html: string; text?: string; from?: string }): Promise<SMTPTransport.SentMessageInfo> {
-    this.logger.debug('sendMail called', process.env.MAIL_TO);
+  async sendMail(options: {
+    subject: string;
+    template: string;
+    context: Record<string, string>;
+    text?: string;
+    replyTo?: string;
+  }): Promise<SMTPTransport.SentMessageInfo> {
+    // No fallback sender: SES only accepts verified addresses, so a made-up default would always be rejected.
+    const from = process.env.MAIL_FROM;
+    const to = process.env.MAIL_TO;
+    if (!from || !to) {
+      throw new Error('Mail kann nicht gesendet werden: MAIL_FROM und MAIL_TO müssen gesetzt sein');
+    }
+
+    this.logger.debug('sendMail called', to);
     try {
       const info = await this.transporter.sendMail({
-        from: options.from ?? process.env.MAIL_FROM ?? 'no-reply@example.com',
-        to: process.env.MAIL_TO,
+        // Always send from our own (SES-verified) address; the customer goes into Reply-To.
+        from,
+        replyTo: options.replyTo,
+        to,
         subject: options.subject,
-        html: options.html,
+        template: options.template,
+        context: options.context,
         text: options.text,
+      } as SMTPTransport.Options & {
+        template: string;
+        context: Record<string, string>;
       });
 
       this.logger.log(`Mail gesendet: ${info.messageId}`);
@@ -67,31 +96,15 @@ export class MailService implements OnModuleInit {
     // ]
 
     await this.sendMail({
-      from: user.email,
+      replyTo: user.email,
       subject: `Bestellung von ${user.name}`,
-      html: `
-        <div style="font-family: Arial, Helvetica, sans-serif; max-width: 480px; margin: 0 auto; background:#f9fafb; padding: 24px; border-radius: 8px; border: 1px solid #e5e7eb;">
-  
-  <h2 style="margin: 0 0 16px 0; color: #111827; font-size: 18px;">
-    🛒 Neue Bestellung
-  </h2>
-
-  <p style="margin: 0 0 4px 0; color: #374151; font-size: 14px;">
-    Bestellt von: <b>${user.name}</b><br />
-    E-Mail: <a href="mailto:${user.email}">${user.email}</a>
-  </p>
-
-  <div style="background:#fff; border: 1px solid #e5e7eb; border-radius: 6px; padding: 12px 16px; margin: 12px 0 20px 0;">
-    <p style="margin: 0; font-size: 15px; color: #111827;">
-      <b>${productSummary}</b>
-    </p>
-    <p style="margin: 4px 0 0 0; font-size: 13px; color: #6b7280;">
-      ${productVariantSummary}
-    </p>
-  </div>
-
-</div>
-      `,
+      template: 'merchMail',
+      context: {
+        userName: user.name,
+        userEmail: user.email,
+        productSummary,
+        productVariantSummary,
+      },
       text: `Bestellung #${order.id} von ${user.name} (${user.email}) (${productSummary}, ${productVariantSummary}),
     `,
     });
