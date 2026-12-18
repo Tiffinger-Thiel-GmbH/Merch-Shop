@@ -3,10 +3,12 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
 import { getPublicBaseUrl } from './modules/product/products/mappings/product-dto.mapper';
+import { assertMailConfig } from './modules/mail/mail.service';
 
 async function bootstrap(): Promise<void> {
   // Fail fast on a malformed PUBLIC_BASE_URL instead of 500-ing every product request.
   Logger.log(`Public base URL for assets: ${getPublicBaseUrl().origin}`);
+  assertMailConfig();
   const app = await NestFactory.create(AppModule);
   app.enableCors({ origin: [process.env.CORS_ORIGIN] });
   process.on('unhandledRejection', err => console.error(err));

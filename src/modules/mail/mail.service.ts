@@ -3,6 +3,17 @@ import * as nodemailer from 'nodemailer';
 import SMTPTransport from 'nodemailer/lib/smtp-transport';
 import { OrderDTO } from '../order/dto/order/order.dto';
 import { UserService } from '../user/user.service';
+import sanitizeHtml from 'sanitize-html';
+
+const REQUIRED_MAIL_CONFIG = ['MAIL_FROM', 'MAIL_TO'] as const;
+
+// Called in main.ts before the app starts: without these addresses every order mail would fail.
+export function assertMailConfig(): void {
+  const missing = REQUIRED_MAIL_CONFIG.filter(name => !process.env[name]);
+  if (missing.length > 0) {
+    throw new Error(`Mail-Konfiguration unvollständig, nicht gesetzt: ${missing.join(', ')}`);
+  }
+}
 
 @Injectable()
 export class MailService implements OnModuleInit {
@@ -22,10 +33,6 @@ export class MailService implements OnModuleInit {
     });
   }
   async onModuleInit(): Promise<void> {
-    const missing = ['MAIL_FROM', 'MAIL_TO'].filter(name => !process.env[name]);
-    if (missing.length > 0) {
-      this.logger.error(`Mail-Konfiguration unvollständig, nicht gesetzt: ${missing.join(', ')}`);
-    }
     try {
       await this.transporter.verify();
       this.logger.log('SMTP-Verbindung erfolgreich verifiziert');
@@ -36,7 +43,8 @@ export class MailService implements OnModuleInit {
 
   async sendMail(options: {
     subject: string;
-    html: string;
+    template: string;
+    context: Record<string, string>;
     text?: string;
     replyTo?: string;
   }): Promise<SMTPTransport.SentMessageInfo> {
@@ -55,8 +63,12 @@ export class MailService implements OnModuleInit {
         replyTo: options.replyTo,
         to,
         subject: options.subject,
-        html: options.html,
+        template: options.template,
+        context: options.context,
         text: options.text,
+      } as SMTPTransport.Options & {
+        template: string;
+        context: Record<string, string>;
       });
 
       this.logger.log(`Mail gesendet: ${info.messageId}`);
@@ -85,33 +97,17 @@ export class MailService implements OnModuleInit {
     // ]
 
     await this.sendMail({
-      replyTo: user.email,
-      subject: `Bestellung von ${user.name}`,
-      html: `
-        <div style="font-family: Arial, Helvetica, sans-serif; max-width: 480px; margin: 0 auto; background:#f9fafb; padding: 24px; border-radius: 8px; border: 1px solid #e5e7eb;">
-  
-  <h2 style="margin: 0 0 16px 0; color: #111827; font-size: 18px;">
-    🛒 Neue Bestellung
-  </h2>
-
-  <p style="margin: 0 0 4px 0; color: #374151; font-size: 14px;">
-    Bestellt von: <b>${user.name}</b><br />
-    E-Mail: <a href="mailto:${user.email}">${user.email}</a>
-  </p>
-
-  <div style="background:#fff; border: 1px solid #e5e7eb; border-radius: 6px; padding: 12px 16px; margin: 12px 0 20px 0;">
-    <p style="margin: 0; font-size: 15px; color: #111827;">
-      <b>${productSummary}</b>
-    </p>
-    <p style="margin: 4px 0 0 0; font-size: 13px; color: #6b7280;">
-      ${productVariantSummary}
-    </p>
-  </div>
-
-</div>
-      `,
-      text: `Bestellung #${order.id} von ${user.name} (${user.email}) (${productSummary}, ${productVariantSummary}),
-    `,
+      replyTo: sanitizeHtml(user.email),
+      subject: sanitizeHtml(`Bestellung von ${user.name}`),
+      template: 'merchMail',
+      context: {
+        userName: sanitizeHtml(user.name),
+        userEmail: sanitizeHtml(user.email),
+        productSummary,
+        productVariantSummary,
+      },
+      text: sanitizeHtml(`Bestellung #${order.id} von ${user.name} (${user.email}) (${productSummary}, ${productVariantSummary}),
+    `),
     });
   }
 }
